@@ -72,7 +72,7 @@
 (function () {
   'use strict';
   var SERVIDOR = 'https://script.google.com/macros/s/AKfycbwiRRcsKWBUDOZet55Aqc8y4K3cD4hLALUGrZjTv08Ks3DlNPjbytz39K-NQY-kfvfoCw/exec';
-  var CAS_VERSION = 3;          // versión de esta entrada (si cambia algo de la APK)
+  var CAS_VERSION = 4;          // versión de esta entrada (4: cuentas con correo; ya no pide clave)
   var K_CLAVE = 'LFC_CAS_CLAVE', K_ID = 'LFC_CAS_ID';
   var N = window.LFC || null;   // puente con Android (en una compu de pruebas no hay)
   var LS = window.localStorage;
@@ -221,10 +221,14 @@
     setTimeout(function () { try { inp.focus(); } catch (e) {} }, 300);
   }
 
-  function otraClave() { delClave(); pideClave(''); }
+  // (CAS 4) «Cerrar sesión»: cierra su cuenta en este celular y vuelve a la pantalla de entrar
+  function otraClave() {
+    espera('Cerrando sesión…');
+    post({ a: 'c_salir', k: getClave() || '', d: celular() }, 20000).catch(function () {}).then(function () { delClave(); borraProg(); entrar(); });
+  }
   var reintentar = ['Reintentar', function () { entrar(); }, true];
-  var usarOtra = ['Usar otra clave', otraClave];
-  var usarOtraL = ['Usar otra clave', otraClave, 'ln'];
+  var usarOtra = ['Cerrar sesión', otraClave];
+  var usarOtraL = ['Cerrar sesión', otraClave, 'ln'];
 
   function sinInternet() {
     aviso('📶', 'Sin conexión', 'Para abrir la app necesitas internet. Revisa tus datos o tu WiFi.', [reintentar]);
@@ -246,9 +250,9 @@
 
   function falla(r) {
     var e = r && r.err;
-    if (e === 'clave') { delClave(); return pideClave('Esa clave no existe. Revísala.'); }
-    if (e === 'espera') { delClave(); return aviso('⏳', 'Demasiados intentos', 'Espera unos 10 minutos y vuelve a intentar.', [['Entendido', function () { pideClave(''); }, true]]); }
-    if (e === 'otro_celular') return aviso('📱', 'Tu clave está en otro celular', 'Cada clave sirve en un solo celular. Si cambiaste de celular, pide que te la suelten y vuelve a intentar. Tus datos están respaldados.', [reintentar, usarOtra]);
+    if (e === 'clave') { delClave(); borraProg(); return entrar(); }   // (CAS 4) clave vieja que ya no existe: se olvida y entra por cuenta
+    if (e === 'espera') { delClave(); return aviso('⏳', 'Demasiados intentos', 'Espera unos 10 minutos y vuelve a intentar.', [['Entendido', function () { entrar(); }, true]]); }
+    if (e === 'otro_celular') return aviso('📱', 'Tu clave está en otro celular', 'Entra con tu cuenta (correo y contraseña) o pide que te suelten la clave. Tus datos están respaldados.', [reintentar, ['Entrar con mi cuenta', function () { delClave(); borraProg(); entrar(); }, 'ln']]);
     if (e === 'suspendido') {
       // el programa de Google v3 ya manda los planes; con el viejo sale sin la lista
       if (r.planes) return aviso('⏸️', 'Tu acceso está en pausa', 'Comunícate con quien te dio la app para que te quite la pausa.', [reintentar, usarOtraL], listaPlanes(r.planes, true));
@@ -309,8 +313,7 @@
 
   var abriendo = false;
   function entrar() {
-    var k = getClave();
-    if (!k) return pideClave('');
+    var k = getClave() || '';   // (CAS 4) sin clave: entra con su cuenta (o a la pantalla de Entrar / Crear mi cuenta)
     if (abriendo) return;
     abriendo = true;
     var d = celular();
@@ -432,6 +435,7 @@
       espera: espera,
       aviso: aviso,
       salir: function () { delClave(); borraProg(); location.reload(); },
+      cerrarSesion: function () { delClave(); borraProg(); location.reload(); },   // (CAS 4) después de cerrar su sesión en Google
       recargar: function () { location.reload(); },
     };
     return APP;

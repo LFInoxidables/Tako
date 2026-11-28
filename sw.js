@@ -1,7 +1,7 @@
 // Tako · service worker. Guarda el cascarón (esta página, el manifest y los íconos) para que
 // abra aunque no haya internet. El PROGRAMA viene de Google (otro origen) y se guarda solo en el
 // navegador; aquí no se toca, y las llamadas al servidor (POST) pasan directo.
-const V = 'tako-1';
+const V = 'tako-2';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (e) => {
